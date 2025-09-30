@@ -1,0 +1,77 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+yarn.lock
+
+# Expo
+.expo/
+.expo-shared/
+
+# React Native
+android/
+ios/
+*.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
+*.xcworkspace/
+*.xcuserstate
+*.xcuserdata/
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+Pods/
+Podfile.lock
+
+# Xcode
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xcuserstate
+*.xcworkspace
+
+# Gradle
+.gradle/
+build/
+local.properties
+
+# Misc
+.DS_Store
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+
+# VSCode
+.vscode/
+
+# Metro bundler
+.expo/
+.expo-shared/
+.cache/
+dist/
+
+# Testing
+coverage/
+jest-cache/
+jest-results.json
+
+# Android Studio
+.idea/
+*.iml
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+
+# Temporary
+tmp/
+temp/
