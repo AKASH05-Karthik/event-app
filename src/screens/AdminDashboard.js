@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   SafeAreaView,
   FlatList,
+  Platform, // Import Platform for safe area logic
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -107,16 +108,20 @@ const AdminDashboard = ({ navigation }) => {
       flex: 1,
       backgroundColor: colors.background,
     },
+    // FIX: Make header a standard, clean size
     header: {
-      height: '25%',
+      paddingTop: Platform.OS === 'android' ? 40 : 50, // More space from the top/status bar
+      paddingBottom: 20, // Clean separation from the content below
       justifyContent: 'center',
       paddingHorizontal: 20,
     },
     headerContent: {
-      marginTop: 20,
+      // FIX: Ensure no unnecessary top margin here
+      marginTop: 0, 
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+      marginBottom: 0, // No margin here, let the header padding handle spacing
     },
     headerLeft: {
       flex: 1,
@@ -139,20 +144,22 @@ const AdminDashboard = ({ navigation }) => {
     content: {
       flex: 1,
       paddingHorizontal: 20,
-      paddingTop: 10,
+      // FIX: Add top padding to create a gap between the header and the stats grid
+      paddingTop: 20,
     },
     statsGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'space-between',
-      marginTop: -20,
+      // FIX: REMOVE ALL NEGATIVE MARGINS to stop the overlap
+      marginTop: 0, 
       marginBottom: 20,
     },
     statCard: {
       backgroundColor: colors.card,
       borderRadius: 15,
       padding: 15,
-      width: '48%',
+      width: '47.5%', 
       marginBottom: 15,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
@@ -176,7 +183,7 @@ const AdminDashboard = ({ navigation }) => {
       marginBottom: 20,
     },
     actionButton: {
-      backgroundColor: colors.cardLight,
+      backgroundColor: '#E6F4F1', // Light green for Add Event
       borderRadius: 15,
       padding: 20,
       alignItems: 'center',
@@ -184,7 +191,7 @@ const AdminDashboard = ({ navigation }) => {
       marginHorizontal: 5,
     },
     expenseButton: {
-      backgroundColor: '#FEE2E2',
+      backgroundColor: '#FEEFEF', // Light red for Manage Events
     },
     actionButtonText: {
       fontSize: 14,
@@ -228,7 +235,7 @@ const AdminDashboard = ({ navigation }) => {
       width: 40,
       height: 40,
       borderRadius: 10,
-      backgroundColor: colors.iconBg,
+      backgroundColor: colors.iconBg || '#D1FAE5',
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: 15,
@@ -248,7 +255,7 @@ const AdminDashboard = ({ navigation }) => {
       marginBottom: 8,
     },
     eventTag: {
-      backgroundColor: colors.iconBg,
+      backgroundColor: colors.iconBg || '#D1FAE5',
       paddingHorizontal: 8,
       paddingVertical: 4,
       borderRadius: 12,
@@ -256,7 +263,7 @@ const AdminDashboard = ({ navigation }) => {
     },
     eventTagText: {
       fontSize: 12,
-      color: colors.primary,
+      color: colors.primary || '#10B981',
       fontWeight: '600',
     },
     eventPrice: {
@@ -265,12 +272,13 @@ const AdminDashboard = ({ navigation }) => {
     eventPriceText: {
       fontSize: 16,
       fontWeight: 'bold',
-      color: colors.primary,
+      color: colors.primary || '#10B981',
     },
   });
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* Header */}
       <LinearGradient
         colors={isDarkMode ? [colors.gradient1, colors.gradient2] : ['#1E3A8A', '#3B82F6']}
         style={styles.header}
@@ -286,7 +294,6 @@ const AdminDashboard = ({ navigation }) => {
               try {
                 await AsyncStorage.removeItem('user');
                 // Reload the app to trigger re-authentication
-                window.location.reload();
               } catch (error) {
                 console.error('Error logging out:', error);
               }
@@ -297,8 +304,12 @@ const AdminDashboard = ({ navigation }) => {
         </View>
       </LinearGradient>
 
-      <ScrollView style={styles.content}>
-        {/* Stats Cards */}
+      {/* Main Content */}
+      <ScrollView 
+        style={styles.content}
+        contentContainerStyle={{ paddingBottom: 50 }} 
+      >
+        {/* Stats Cards - Now start clearly below the blue header */}
         <View style={styles.statsGrid}>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Total Events</Text>
@@ -351,6 +362,7 @@ const AdminDashboard = ({ navigation }) => {
             renderItem={renderEventCard}
             keyExtractor={(item) => item.id.toString()}
             showsVerticalScrollIndicator={false}
+            style={{ marginBottom: 10 }}
           />
         </View>
       </ScrollView>
