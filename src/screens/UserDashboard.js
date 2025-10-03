@@ -11,17 +11,35 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from '@react-navigation/native';
+import { useTheme } from '../context/ThemeContext';
 
 const UserDashboard = ({ navigation }) => {
+  const { colors } = useTheme();
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [user, setUser] = useState(null);
 
   useEffect(() => {
     loadUserData();
-    loadEvents();
-    loadBookings();
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      loadEvents();
+      loadBookings();
+    }
+  }, [user]);
+
+  // Reload data when screen is focused
+  useFocusEffect(
+    React.useCallback(() => {
+      if (user) {
+        loadEvents();
+        loadBookings();
+      }
+    }, [user])
+  );
 
   const loadUserData = async () => {
     try {
@@ -36,9 +54,12 @@ const UserDashboard = ({ navigation }) => {
 
   const loadEvents = async () => {
     try {
+      console.log('UserDashboard - Loading events...');
       const eventsData = await AsyncStorage.getItem('events');
       if (eventsData) {
-        setEvents(JSON.parse(eventsData));
+        const parsedEvents = JSON.parse(eventsData);
+        console.log('UserDashboard - Events loaded:', parsedEvents.length);
+        setEvents(parsedEvents);
       }
     } catch (error) {
       console.error('Error loading events:', error);
@@ -47,11 +68,20 @@ const UserDashboard = ({ navigation }) => {
 
   const loadBookings = async () => {
     try {
+      console.log('UserDashboard - Loading bookings for user:', user?.id);
       const bookingsData = await AsyncStorage.getItem('bookings');
+      
       if (bookingsData) {
         const allBookings = JSON.parse(bookingsData);
+        console.log('UserDashboard - All bookings:', allBookings.length);
+        
         const userBookings = allBookings.filter(booking => booking.userId === user?.id);
+        console.log('UserDashboard - User bookings found:', userBookings.length);
+        
         setBookings(userBookings);
+      } else {
+        console.log('UserDashboard - No bookings data found');
+        setBookings([]);
       }
     } catch (error) {
       console.error('Error loading bookings:', error);
@@ -69,15 +99,36 @@ const UserDashboard = ({ navigation }) => {
 
   const renderEventCard = ({ item }) => (
     <TouchableOpacity 
-      style={styles.eventCard}
+      style={{
+        backgroundColor: colors.card,
+        borderRadius: 15,
+        padding: 15,
+        marginBottom: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 2,
+      }}
       onPress={() => navigation.navigate('BookEvent', { event: item })}
     >
       <View style={styles.eventIcon}>
         <Ionicons name="calendar" size={20} color="#10B981" />
       </View>
       <View style={styles.eventInfo}>
-        <Text style={styles.eventTitle}>{item.title}</Text>
-        <Text style={styles.eventDate}>{item.date}</Text>
+        <Text style={{
+          fontSize: 16,
+          fontWeight: 'bold',
+          color: colors.text,
+          marginBottom: 4,
+        }}>{item.title}</Text>
+        <Text style={{
+          fontSize: 14,
+          color: colors.textSecondary,
+          marginBottom: 8,
+        }}>{item.date}</Text>
         <View style={styles.eventTag}>
           <Text style={styles.eventTagText}>Available: {item.availableSeats}</Text>
         </View>
@@ -89,7 +140,7 @@ const UserDashboard = ({ navigation }) => {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <LinearGradient
         colors={['#1E3A8A', '#3B82F6']}
         style={styles.header}
@@ -118,41 +169,62 @@ const UserDashboard = ({ navigation }) => {
 
       <ScrollView style={styles.content}>
         {/* Current Bookings Card */}
-        <View style={styles.balanceCard}>
+        <View style={[styles.balanceCard, { backgroundColor: colors.isDark ? '#065F46' : '#D1FAE5' }]}>
           <View style={styles.balanceHeader}>
-            <Text style={styles.balanceLabel}>Current Bookings</Text>
-            <View style={styles.positiveTag}>
+            <Text style={{
+              fontSize: 16,
+              color: colors.isDark ? '#D1FAE5' : '#374151',
+              fontWeight: '600',
+            }}>Current Bookings</Text>
+            <View style={[styles.positiveTag, { backgroundColor: colors.isDark ? '#047857' : '#A7F3D0' }]}>
               <Ionicons name="trending-up" size={16} color="#10B981" />
               <Text style={styles.positiveText}>Active</Text>
             </View>
           </View>
-          <Text style={styles.balanceAmount}>{getTotalBookings()}</Text>
-          <Text style={styles.balanceMessage}>Great job! Keep exploring! 🎉</Text>
+          <Text style={[styles.balanceAmount, { color: colors.isDark ? '#D1FAE5' : '#10B981' }]}>{getTotalBookings()}</Text>
+          <Text style={{
+            fontSize: 16,
+            color: colors.isDark ? '#A7F3D0' : '#6B7280',
+          }}>Great job! Keep exploring! 🎉</Text>
         </View>
 
         {/* Action Buttons */}
         <View style={styles.actionButtons}>
           <TouchableOpacity 
-            style={styles.actionButton}
+            style={[styles.actionButton, { backgroundColor: colors.isDark ? '#065F46' : '#D1FAE5' }]}
             onPress={() => navigation.navigate('Events')}
           >
             <Ionicons name="add" size={30} color="#10B981" />
-            <Text style={styles.actionButtonText}>Browse Events</Text>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '600',
+              color: colors.text,
+              marginTop: 10,
+            }}>Browse Events</Text>
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={[styles.actionButton, styles.expenseButton]}
+            style={[styles.actionButton, { backgroundColor: colors.isDark ? '#7F1D1D' : '#FEE2E2' }]}
             onPress={() => navigation.navigate('Bookings')}
           >
             <Ionicons name="remove" size={30} color="#EF4444" />
-            <Text style={styles.actionButtonText}>My Bookings</Text>
+            <Text style={{
+              fontSize: 14,
+              fontWeight: '600',
+              color: colors.text,
+              marginTop: 10,
+            }}>My Bookings</Text>
           </TouchableOpacity>
         </View>
 
         {/* Recent Events Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Upcoming Events</Text>
+            <Text style={{
+              fontSize: 18,
+              fontWeight: 'bold',
+              color: colors.text,
+            }}>Upcoming Events</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Events')}>
               <Text style={styles.viewAllText}>View All</Text>
             </TouchableOpacity>
@@ -171,10 +243,6 @@ const UserDashboard = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F3F4F6',
-  },
   header: {
     height: '25%',
     justifyContent: 'center',
@@ -230,11 +298,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 15,
   },
-  balanceLabel: {
-    fontSize: 16,
-    color: '#374151',
-    fontWeight: '600',
-  },
   positiveTag: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -255,31 +318,17 @@ const styles = StyleSheet.create({
     color: '#10B981',
     marginBottom: 10,
   },
-  balanceMessage: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
   actionButtons: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 30,
   },
   actionButton: {
-    backgroundColor: '#D1FAE5',
     borderRadius: 15,
     padding: 20,
     alignItems: 'center',
     flex: 1,
     marginHorizontal: 5,
-  },
-  expenseButton: {
-    backgroundColor: '#FEE2E2',
-  },
-  actionButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-    marginTop: 10,
   },
   section: {
     marginBottom: 20,
@@ -290,31 +339,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 15,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
   viewAllText: {
     fontSize: 14,
     color: '#3B82F6',
     fontWeight: '600',
-  },
-  eventCard: {
-    backgroundColor: 'white',
-    borderRadius: 15,
-    padding: 15,
-    marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
   },
   eventIcon: {
     width: 40,
@@ -327,17 +355,6 @@ const styles = StyleSheet.create({
   },
   eventInfo: {
     flex: 1,
-  },
-  eventTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 4,
-  },
-  eventDate: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 8,
   },
   eventTag: {
     backgroundColor: '#D1FAE5',

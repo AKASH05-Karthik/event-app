@@ -12,25 +12,56 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const LoginScreen = ({ onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
     }
 
-    // Simple authentication logic
-    if (email === 'admin@event.com' && password === 'admin123') {
-      onLogin({ id: 1, name: 'Admin User', email: email, role: 'admin' });
-    } else if (email === 'user@event.com' && password === 'user123') {
-      onLogin({ id: 2, name: 'Demo User', email: email, role: 'user' });
-    } else {
-      Alert.alert('Error', 'Invalid credentials');
+    try {
+      // Check if user exists in storage
+      const userData = await AsyncStorage.getItem('user');
+      
+      if (userData) {
+        const storedUser = JSON.parse(userData);
+        console.log('Stored user:', storedUser);
+        console.log('Login attempt - Email:', email, 'Password:', password);
+        
+        // Check if email matches and password matches (or no password set)
+        if (storedUser.email === email) {
+          if (!storedUser.password || storedUser.password === password) {
+            // Login successful
+            onLogin(storedUser);
+            return;
+          } else {
+            Alert.alert('Error', 'Invalid password');
+            return;
+          }
+        }
+      }
+      
+      // Fallback to hardcoded demo credentials if no stored user matches
+      if (email === 'admin@event.com' && password === 'admin123') {
+        const adminUser = { id: 1, name: 'Admin User', email: email, role: 'admin', password: 'admin123' };
+        await AsyncStorage.setItem('user', JSON.stringify(adminUser));
+        onLogin(adminUser);
+      } else if (email === 'user@event.com' && password === 'user123') {
+        const demoUser = { id: 2, name: 'Demo User', email: email, role: 'user', password: 'user123' };
+        await AsyncStorage.setItem('user', JSON.stringify(demoUser));
+        onLogin(demoUser);
+      } else {
+        Alert.alert('Error', 'Invalid credentials');
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      Alert.alert('Error', 'Login failed. Please try again.');
     }
   };
 

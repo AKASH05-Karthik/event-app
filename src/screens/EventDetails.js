@@ -10,8 +10,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from '@react-navigation/native';
+import { useTheme } from '../context/ThemeContext';
+import { cleanupExpiredEvents, isEventExpired, getDaysUntilEvent } from '../utils/eventCleanup';
 
 const EventDetails = ({ navigation }) => {
+  const { colors } = useTheme();
   const [events, setEvents] = useState([]);
   const [user, setUser] = useState(null);
 
@@ -19,6 +23,13 @@ const EventDetails = ({ navigation }) => {
     loadUserData();
     loadEvents();
   }, []);
+
+  // Reload events when screen is focused
+  useFocusEffect(
+    React.useCallback(() => {
+      loadEvents();
+    }, [])
+  );
 
   const loadUserData = async () => {
     try {
@@ -33,9 +44,28 @@ const EventDetails = ({ navigation }) => {
 
   const loadEvents = async () => {
     try {
+      console.log('EventDetails - Loading events...');
+      
+      // Clean up expired events first
+      const cleanupResult = await cleanupExpiredEvents();
+      if (cleanupResult.removed > 0) {
+        console.log(`🧹 Cleaned up ${cleanupResult.removed} expired event(s)`);
+      }
+      
       const eventsData = await AsyncStorage.getItem('events');
       if (eventsData) {
-        setEvents(JSON.parse(eventsData));
+        const parsedEvents = JSON.parse(eventsData);
+        console.log('EventDetails - Events loaded:', parsedEvents.length);
+        
+        // Sort events by date (newest/upcoming first)
+        const sortedEvents = parsedEvents.sort((a, b) => {
+          const dateA = new Date(a.date);
+          const dateB = new Date(b.date);
+          return dateB - dateA; // Descending order (newest first)
+        });
+        
+        console.log('EventDetails - Events sorted and set');
+        setEvents(sortedEvents);
       } else {
         // Initialize with sample events if none exist
         const sampleEvents = [
@@ -128,6 +158,121 @@ const EventDetails = ({ navigation }) => {
     </TouchableOpacity>
   );
 
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 15,
+      backgroundColor: colors.card,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    headerTitle: {
+      fontSize: 24,
+      fontWeight: 'bold',
+      color: colors.text,
+    },
+    addButton: {
+      backgroundColor: colors.primary,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    listContainer: {
+      padding: 20,
+    },
+    eventCard: {
+      backgroundColor: colors.card,
+      borderRadius: 15,
+      padding: 20,
+      marginBottom: 15,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 3.84,
+      elevation: 5,
+    },
+    eventHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      marginBottom: 10,
+    },
+    eventIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 10,
+      backgroundColor: colors.iconBg,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 15,
+    },
+    eventInfo: {
+      flex: 1,
+    },
+    eventTitle: {
+      fontSize: 18,
+      fontWeight: 'bold',
+      color: colors.text,
+      marginBottom: 4,
+    },
+    eventDate: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: 2,
+    },
+    eventLocation: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    eventPrice: {
+      alignItems: 'flex-end',
+    },
+    eventPriceText: {
+      fontSize: 20,
+      fontWeight: 'bold',
+      color: colors.primary,
+    },
+    eventDescription: {
+      fontSize: 14,
+      color: colors.text,
+      lineHeight: 20,
+      marginBottom: 15,
+    },
+    eventFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    seatInfo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    seatText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginLeft: 5,
+    },
+    categoryTag: {
+      backgroundColor: colors.iconBg,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 15,
+    },
+    categoryText: {
+      fontSize: 12,
+      color: colors.primary,
+      fontWeight: '600',
+    },
+  });
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
@@ -152,123 +297,5 @@ const EventDetails = ({ navigation }) => {
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F3F4F6',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    backgroundColor: 'white',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
-  addButton: {
-    backgroundColor: '#10B981',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  listContainer: {
-    padding: 20,
-  },
-  eventCard: {
-    backgroundColor: 'white',
-    borderRadius: 15,
-    padding: 20,
-    marginBottom: 15,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  eventHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  eventIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#D1FAE5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 15,
-  },
-  eventInfo: {
-    flex: 1,
-  },
-  eventTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 4,
-  },
-  eventDate: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 2,
-  },
-  eventLocation: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  eventPrice: {
-    alignItems: 'flex-end',
-  },
-  eventPriceText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#10B981',
-  },
-  eventDescription: {
-    fontSize: 14,
-    color: '#374151',
-    lineHeight: 20,
-    marginBottom: 15,
-  },
-  eventFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  seatInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  seatText: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginLeft: 5,
-  },
-  categoryTag: {
-    backgroundColor: '#E0E7FF',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 15,
-  },
-  categoryText: {
-    fontSize: 12,
-    color: '#3B82F6',
-    fontWeight: '600',
-  },
-});
 
 export default EventDetails;

@@ -7,14 +7,22 @@ import {
   SafeAreaView,
   Alert,
   ScrollView,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useTheme } from '../context/ThemeContext';
 
 const BookEvent = ({ navigation, route }) => {
+  const { colors } = useTheme();
   const { event } = route.params;
   const [seats, setSeats] = useState(1);
   const [user, setUser] = useState(null);
+  
+  // User details for booking
+  const [userName, setUserName] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+  const [userPhone, setUserPhone] = useState('');
 
   useEffect(() => {
     loadUserData();
@@ -24,7 +32,12 @@ const BookEvent = ({ navigation, route }) => {
     try {
       const userData = await AsyncStorage.getItem('user');
       if (userData) {
-        setUser(JSON.parse(userData));
+        const parsedUser = JSON.parse(userData);
+        setUser(parsedUser);
+        // Pre-fill user details if available
+        setUserName(parsedUser.name || '');
+        setUserEmail(parsedUser.email || '');
+        setUserPhone(parsedUser.phone || '');
       }
     } catch (error) {
       console.error('Error loading user data:', error);
@@ -38,9 +51,34 @@ const BookEvent = ({ navigation, route }) => {
     }
   };
 
-  const handleBooking = async () => {
-    if (!user) {
-      Alert.alert('Error', 'Please login to book events');
+  const handleBooking = () => {
+    // Validate user details
+    if (!userName.trim()) {
+      Alert.alert('Error', 'Please enter your name');
+      return;
+    }
+
+    if (!userEmail.trim()) {
+      Alert.alert('Error', 'Please enter your email');
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(userEmail)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
+
+    if (!userPhone.trim()) {
+      Alert.alert('Error', 'Please enter your phone number');
+      return;
+    }
+
+    // Basic phone validation (10 digits)
+    const phoneRegex = /^[0-9]{10}$/;
+    if (!phoneRegex.test(userPhone.replace(/\s/g, ''))) {
+      Alert.alert('Error', 'Please enter a valid 10-digit phone number');
       return;
     }
 
@@ -49,135 +87,297 @@ const BookEvent = ({ navigation, route }) => {
       return;
     }
 
-    try {
-      // Get existing bookings and events
-      const bookingsData = await AsyncStorage.getItem('bookings');
-      const eventsData = await AsyncStorage.getItem('events');
-      
-      const bookings = bookingsData ? JSON.parse(bookingsData) : [];
-      const events = eventsData ? JSON.parse(eventsData) : [];
+    // Create updated user object with entered details
+    const bookingUser = {
+      ...user,
+      name: userName,
+      email: userEmail,
+      phone: userPhone,
+    };
 
-      // Create new booking
-      const newBooking = {
-        id: Date.now(),
-        userId: user.id,
-        eventId: event.id,
-        eventTitle: event.title,
-        eventDate: event.date,
-        eventTime: event.time,
-        eventLocation: event.location,
-        seats: seats,
-        pricePerSeat: event.price,
-        totalPrice: event.price * seats,
-        bookingDate: new Date().toISOString(),
-        status: 'confirmed',
-      };
-
-      // Add booking
-      bookings.push(newBooking);
-      await AsyncStorage.setItem('bookings', JSON.stringify(bookings));
-
-      // Update event available seats
-      const eventIndex = events.findIndex(e => e.id === event.id);
-      if (eventIndex !== -1) {
-        events[eventIndex].availableSeats -= seats;
-        await AsyncStorage.setItem('events', JSON.stringify(events));
-      }
-
-      Alert.alert(
-        'Booking Confirmed!',
-        `You have successfully booked ${seats} seat(s) for ${event.title}`,
-        [
-          { 
-            text: 'OK', 
-            onPress: () => navigation.navigate('UserTabs', { screen: 'Bookings' })
-          }
-        ]
-      );
-    } catch (error) {
-      console.error('Error creating booking:', error);
-      Alert.alert('Error', 'Failed to create booking');
-    }
+    // Navigate to payment screen with user details
+    const totalAmount = event.price * seats;
+    navigation.navigate('PaymentScreen', {
+      event: event,
+      seats: seats,
+      user: bookingUser,
+      totalAmount: totalAmount,
+    });
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 20,
+        paddingVertical: 15,
+        backgroundColor: colors.card,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+      }}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color="#1F2937" />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Book Event</Text>
+        <Text style={{
+          fontSize: 20,
+          fontWeight: 'bold',
+          color: colors.text,
+        }}>Book Event</Text>
         <View style={{ width: 24 }} />
       </View>
 
       <ScrollView style={styles.content}>
-        <View style={styles.eventCard}>
+        <View style={{
+          backgroundColor: colors.card,
+          borderRadius: 15,
+          padding: 20,
+          marginBottom: 20,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 3.84,
+          elevation: 5,
+        }}>
           <View style={styles.eventHeader}>
             <View style={styles.eventIcon}>
               <Ionicons name="calendar" size={24} color="#10B981" />
             </View>
             <View style={styles.eventInfo}>
-              <Text style={styles.eventTitle}>{event.title}</Text>
-              <Text style={styles.eventDate}>{event.date} at {event.time}</Text>
-              <Text style={styles.eventLocation}>{event.location}</Text>
+              <Text style={{
+                fontSize: 20,
+                fontWeight: 'bold',
+                color: colors.text,
+                marginBottom: 5,
+              }}>{event.title}</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.textSecondary,
+                marginBottom: 3,
+              }}>{event.date} at {event.time}</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.textSecondary,
+              }}>{event.location}</Text>
             </View>
           </View>
           
-          <Text style={styles.eventDescription}>{event.description}</Text>
+          <Text style={{
+            fontSize: 16,
+            color: colors.text,
+            lineHeight: 24,
+            marginBottom: 20,
+          }}>{event.description}</Text>
           
-          <View style={styles.eventDetails}>
+          <View style={[styles.eventDetails, { borderTopColor: colors.border }]}>
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Category:</Text>
-              <Text style={styles.detailValue}>{event.category}</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.textSecondary,
+              }}>Category:</Text>
+              <Text style={{
+                fontSize: 16,
+                fontWeight: '600',
+                color: colors.text,
+              }}>{event.category}</Text>
             </View>
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Available Seats:</Text>
-              <Text style={styles.detailValue}>{event.availableSeats}</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.textSecondary,
+              }}>Available Seats:</Text>
+              <Text style={{
+                fontSize: 16,
+                fontWeight: '600',
+                color: colors.text,
+              }}>{event.availableSeats}</Text>
             </View>
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Price per seat:</Text>
-              <Text style={styles.detailValue}>₹{event.price}</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.textSecondary,
+              }}>Price per seat:</Text>
+              <Text style={{
+                fontSize: 16,
+                fontWeight: '600',
+                color: colors.text,
+              }}>₹{event.price}</Text>
             </View>
           </View>
         </View>
 
-        <View style={styles.bookingCard}>
-          <Text style={styles.bookingTitle}>Booking Details</Text>
+        <View style={{
+          backgroundColor: colors.card,
+          borderRadius: 15,
+          padding: 20,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 3.84,
+          elevation: 5,
+        }}>
+          <Text style={{
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: colors.text,
+            marginBottom: 20,
+          }}>Booking Details</Text>
           
           <View style={styles.seatSelector}>
-            <Text style={styles.seatLabel}>Number of Seats</Text>
+            <Text style={{
+              fontSize: 16,
+              fontWeight: '600',
+              color: colors.text,
+              marginBottom: 10,
+            }}>Number of Seats</Text>
             <View style={styles.seatControls}>
               <TouchableOpacity 
-                style={[styles.seatButton, seats <= 1 && styles.seatButtonDisabled]}
+                style={[styles.seatButton, { 
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                }, seats <= 1 && styles.seatButtonDisabled]}
                 onPress={() => handleSeatChange(-1)}
                 disabled={seats <= 1}
               >
-                <Ionicons name="remove" size={20} color={seats <= 1 ? "#9CA3AF" : "#374151"} />
+                <Ionicons name="remove" size={20} color={seats <= 1 ? colors.textSecondary : colors.text} />
               </TouchableOpacity>
               
-              <Text style={styles.seatCount}>{seats}</Text>
+              <Text style={{
+                fontSize: 24,
+                fontWeight: 'bold',
+                color: colors.text,
+                marginHorizontal: 20,
+                minWidth: 40,
+                textAlign: 'center',
+              }}>{seats}</Text>
               
               <TouchableOpacity 
-                style={[styles.seatButton, seats >= event.availableSeats && styles.seatButtonDisabled]}
+                style={[styles.seatButton, {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                }, seats >= event.availableSeats && styles.seatButtonDisabled]}
                 onPress={() => handleSeatChange(1)}
                 disabled={seats >= event.availableSeats}
               >
-                <Ionicons name="add" size={20} color={seats >= event.availableSeats ? "#9CA3AF" : "#374151"} />
+                <Ionicons name="add" size={20} color={seats >= event.availableSeats ? colors.textSecondary : colors.text} />
               </TouchableOpacity>
             </View>
           </View>
 
-          <View style={styles.priceBreakdown}>
+          {/* User Details Section */}
+          <View style={{ marginTop: 20, marginBottom: 20 }}>
+            <Text style={{
+              fontSize: 16,
+              fontWeight: '600',
+              color: colors.text,
+              marginBottom: 15,
+            }}>Your Details</Text>
+
+            <View style={{ marginBottom: 15 }}>
+              <Text style={{
+                fontSize: 14,
+                fontWeight: '600',
+                color: colors.text,
+                marginBottom: 8,
+              }}>Full Name *</Text>
+              <TextInput
+                style={{
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 12,
+                  padding: 12,
+                  fontSize: 16,
+                  backgroundColor: colors.card,
+                  color: colors.text,
+                }}
+                placeholder="Enter your full name"
+                placeholderTextColor={colors.textSecondary}
+                value={userName}
+                onChangeText={setUserName}
+              />
+            </View>
+
+            <View style={{ marginBottom: 15 }}>
+              <Text style={{
+                fontSize: 14,
+                fontWeight: '600',
+                color: colors.text,
+                marginBottom: 8,
+              }}>Email Address *</Text>
+              <TextInput
+                style={{
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 12,
+                  padding: 12,
+                  fontSize: 16,
+                  backgroundColor: colors.card,
+                  color: colors.text,
+                }}
+                placeholder="your.email@example.com"
+                placeholderTextColor={colors.textSecondary}
+                value={userEmail}
+                onChangeText={setUserEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+            </View>
+
+            <View style={{ marginBottom: 15 }}>
+              <Text style={{
+                fontSize: 14,
+                fontWeight: '600',
+                color: colors.text,
+                marginBottom: 8,
+              }}>Phone Number *</Text>
+              <TextInput
+                style={{
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 12,
+                  padding: 12,
+                  fontSize: 16,
+                  backgroundColor: colors.card,
+                  color: colors.text,
+                }}
+                placeholder="10-digit mobile number"
+                placeholderTextColor={colors.textSecondary}
+                value={userPhone}
+                onChangeText={setUserPhone}
+                keyboardType="phone-pad"
+                maxLength={10}
+              />
+            </View>
+          </View>
+
+          <View style={[styles.priceBreakdown, { borderTopColor: colors.border }]}>
             <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>Price per seat:</Text>
-              <Text style={styles.priceValue}>₹{event.price}</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.textSecondary,
+              }}>Price per seat:</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.text,
+              }}>₹{event.price}</Text>
             </View>
             <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>Number of seats:</Text>
-              <Text style={styles.priceValue}>{seats}</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.textSecondary,
+              }}>Number of seats:</Text>
+              <Text style={{
+                fontSize: 16,
+                color: colors.text,
+              }}>{seats}</Text>
             </View>
-            <View style={[styles.priceRow, styles.totalRow]}>
-              <Text style={styles.totalLabel}>Total Amount:</Text>
+            <View style={[styles.priceRow, styles.totalRow, { borderTopColor: colors.border }]}>
+              <Text style={{
+                fontSize: 18,
+                fontWeight: 'bold',
+                color: colors.text,
+              }}>Total Amount:</Text>
               <Text style={styles.totalValue}>₹{event.price * seats}</Text>
             </View>
           </View>
@@ -192,42 +392,9 @@ const BookEvent = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F3F4F6',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    backgroundColor: 'white',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
   content: {
     flex: 1,
     padding: 20,
-  },
-  eventCard: {
-    backgroundColor: 'white',
-    borderRadius: 15,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
   },
   eventHeader: {
     flexDirection: 'row',
@@ -246,30 +413,8 @@ const styles = StyleSheet.create({
   eventInfo: {
     flex: 1,
   },
-  eventTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 5,
-  },
-  eventDate: {
-    fontSize: 16,
-    color: '#6B7280',
-    marginBottom: 3,
-  },
-  eventLocation: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
-  eventDescription: {
-    fontSize: 16,
-    color: '#374151',
-    lineHeight: 24,
-    marginBottom: 20,
-  },
   eventDetails: {
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
     paddingTop: 15,
   },
   detailRow: {
@@ -277,42 +422,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 8,
   },
-  detailLabel: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
-  detailValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  bookingCard: {
-    backgroundColor: 'white',
-    borderRadius: 15,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  bookingTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 20,
-  },
   seatSelector: {
     marginBottom: 20,
-  },
-  seatLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 10,
   },
   seatControls: {
     flexDirection: 'row',
@@ -323,27 +434,15 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F3F4F6',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
   },
   seatButtonDisabled: {
-    backgroundColor: '#F9FAFB',
-    borderColor: '#E5E7EB',
-  },
-  seatCount: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginHorizontal: 20,
-    minWidth: 40,
-    textAlign: 'center',
+    opacity: 0.5,
   },
   priceBreakdown: {
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
     paddingTop: 15,
     marginBottom: 20,
   },
@@ -352,24 +451,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 8,
   },
-  priceLabel: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
-  priceValue: {
-    fontSize: 16,
-    color: '#1F2937',
-  },
   totalRow: {
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
     paddingTop: 10,
     marginTop: 10,
-  },
-  totalLabel: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
   },
   totalValue: {
     fontSize: 18,

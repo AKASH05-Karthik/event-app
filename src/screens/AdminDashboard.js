@@ -11,8 +11,10 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useTheme } from '../context/ThemeContext';
 
 const AdminDashboard = ({ navigation }) => {
+  const { colors, isDarkMode } = useTheme();
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [user, setUser] = useState(null);
@@ -38,7 +40,14 @@ const AdminDashboard = ({ navigation }) => {
     try {
       const eventsData = await AsyncStorage.getItem('events');
       if (eventsData) {
-        setEvents(JSON.parse(eventsData));
+        const parsedEvents = JSON.parse(eventsData);
+        // Sort events by date (newest/upcoming first)
+        const sortedEvents = parsedEvents.sort((a, b) => {
+          const dateA = new Date(a.date);
+          const dateB = new Date(b.date);
+          return dateB - dateA; // Descending order (newest first)
+        });
+        setEvents(sortedEvents);
       }
     } catch (error) {
       console.error('Error loading events:', error);
@@ -93,10 +102,177 @@ const AdminDashboard = ({ navigation }) => {
     </TouchableOpacity>
   );
 
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      height: '25%',
+      justifyContent: 'center',
+      paddingHorizontal: 20,
+    },
+    headerContent: {
+      marginTop: 20,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    headerLeft: {
+      flex: 1,
+    },
+    logoutButton: {
+      padding: 8,
+      borderRadius: 20,
+      backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    },
+    welcomeText: {
+      fontSize: 16,
+      color: 'white',
+      marginBottom: 5,
+    },
+    userName: {
+      fontSize: 28,
+      fontWeight: 'bold',
+      color: 'white',
+    },
+    content: {
+      flex: 1,
+      paddingHorizontal: 20,
+      paddingTop: 10,
+    },
+    statsGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      marginTop: -20,
+      marginBottom: 20,
+    },
+    statCard: {
+      backgroundColor: colors.card,
+      borderRadius: 15,
+      padding: 15,
+      width: '48%',
+      marginBottom: 15,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 3.84,
+      elevation: 5,
+    },
+    statLabel: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: 5,
+    },
+    statValue: {
+      fontSize: 24,
+      fontWeight: 'bold',
+      color: colors.text,
+    },
+    actionButtons: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 20,
+    },
+    actionButton: {
+      backgroundColor: colors.cardLight,
+      borderRadius: 15,
+      padding: 20,
+      alignItems: 'center',
+      flex: 1,
+      marginHorizontal: 5,
+    },
+    expenseButton: {
+      backgroundColor: '#FEE2E2',
+    },
+    actionButtonText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.text,
+      marginTop: 10,
+    },
+    section: {
+      marginBottom: 20,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 15,
+    },
+    sectionTitle: {
+      fontSize: 18,
+      fontWeight: 'bold',
+      color: colors.text,
+    },
+    viewAllText: {
+      fontSize: 14,
+      color: colors.secondary,
+      fontWeight: '600',
+    },
+    eventCard: {
+      backgroundColor: colors.card,
+      borderRadius: 15,
+      padding: 15,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 2,
+      elevation: 2,
+    },
+    eventIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 10,
+      backgroundColor: colors.iconBg,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 15,
+    },
+    eventInfo: {
+      flex: 1,
+    },
+    eventTitle: {
+      fontSize: 16,
+      fontWeight: 'bold',
+      color: colors.text,
+      marginBottom: 4,
+    },
+    eventDate: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+    eventTag: {
+      backgroundColor: colors.iconBg,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+      alignSelf: 'flex-start',
+    },
+    eventTagText: {
+      fontSize: 12,
+      color: colors.primary,
+      fontWeight: '600',
+    },
+    eventPrice: {
+      alignItems: 'flex-end',
+    },
+    eventPriceText: {
+      fontSize: 16,
+      fontWeight: 'bold',
+      color: colors.primary,
+    },
+  });
+
   return (
     <SafeAreaView style={styles.container}>
       <LinearGradient
-        colors={['#1E3A8A', '#3B82F6']}
+        colors={isDarkMode ? [colors.gradient1, colors.gradient2] : ['#1E3A8A', '#3B82F6']}
         style={styles.header}
       >
         <View style={styles.headerContent}>
@@ -123,7 +299,7 @@ const AdminDashboard = ({ navigation }) => {
 
       <ScrollView style={styles.content}>
         {/* Stats Cards */}
-        <View style={styles.statsContainer}>
+        <View style={styles.statsGrid}>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Total Events</Text>
             <Text style={styles.statValue}>{getTotalEvents()}</Text>
@@ -132,9 +308,6 @@ const AdminDashboard = ({ navigation }) => {
             <Text style={styles.statLabel}>Total Bookings</Text>
             <Text style={styles.statValue}>{getTotalBookings()}</Text>
           </View>
-        </View>
-
-        <View style={styles.statsContainer}>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Revenue</Text>
             <Text style={styles.statValue}>₹{getTotalRevenue()}</Text>
@@ -184,178 +357,5 @@ const AdminDashboard = ({ navigation }) => {
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F3F4F6',
-  },
-  header: {
-    height: '25%',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  headerContent: {
-    marginTop: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  logoutButton: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-  },
-  welcomeText: {
-    fontSize: 16,
-    color: 'white',
-    marginBottom: 5,
-  },
-  userName: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: 'white',
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: -20,
-    marginBottom: 15,
-  },
-  statCard: {
-    backgroundColor: 'white',
-    borderRadius: 15,
-    padding: 20,
-    flex: 1,
-    marginHorizontal: 5,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  statLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 8,
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 30,
-  },
-  actionButton: {
-    backgroundColor: '#D1FAE5',
-    borderRadius: 15,
-    padding: 20,
-    alignItems: 'center',
-    flex: 1,
-    marginHorizontal: 5,
-  },
-  expenseButton: {
-    backgroundColor: '#FEE2E2',
-  },
-  actionButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-    marginTop: 10,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 15,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
-  viewAllText: {
-    fontSize: 14,
-    color: '#3B82F6',
-    fontWeight: '600',
-  },
-  eventCard: {
-    backgroundColor: 'white',
-    borderRadius: 15,
-    padding: 15,
-    marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  eventIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#D1FAE5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 15,
-  },
-  eventInfo: {
-    flex: 1,
-  },
-  eventTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 4,
-  },
-  eventDate: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 8,
-  },
-  eventTag: {
-    backgroundColor: '#D1FAE5',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    alignSelf: 'flex-start',
-  },
-  eventTagText: {
-    fontSize: 12,
-    color: '#10B981',
-    fontWeight: '600',
-  },
-  eventPrice: {
-    alignItems: 'flex-end',
-  },
-  eventPriceText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#10B981',
-  },
-});
 
 export default AdminDashboard;
