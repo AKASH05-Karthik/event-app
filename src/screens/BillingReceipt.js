@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,13 +7,68 @@ import {
   SafeAreaView,
   ScrollView,
   Alert,
+  Animated,
+  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../context/ThemeContext';
+
+const { width } = Dimensions.get('window');
 
 const BillingReceipt = ({ navigation, route }) => {
   const { colors } = useTheme();
   const { bookingDetails, receiptDetails } = route.params;
+  
+  // Animation values
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(50)).current;
+  const scaleAnim = useRef(new Animated.Value(0)).current;
+  const rotateAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    // Entrance animations
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    // Continuous rotation for success icon
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(rotateAnim, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(rotateAnim, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, []);
+
+  const spin = rotateAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
 
   const handleDownload = async () => {
     try {
@@ -244,218 +299,313 @@ const BillingReceipt = ({ navigation, route }) => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.content}>
-        {/* Success Banner */}
-        <View style={{
-          backgroundColor: colors.isDark ? '#065F46' : '#D1FAE5',
-          borderRadius: 15,
-          padding: 20,
-          marginBottom: 20,
-          alignItems: 'center',
+      <View style={styles.content}>
+        {/* Compact Success Banner */}
+        <Animated.View style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }, { scale: scaleAnim }],
         }}>
-          <Ionicons name="checkmark-circle" size={60} color="#10B981" />
-          <Text style={{
-            fontSize: 24,
-            fontWeight: 'bold',
-            color: colors.isDark ? '#D1FAE5' : '#10B981',
-            marginTop: 10,
-          }}>Payment Successful!</Text>
-          <Text style={{
-            fontSize: 16,
-            color: colors.isDark ? '#A7F3D0' : '#374151',
-            marginTop: 5,
-            textAlign: 'center',
-          }}>Your booking has been confirmed</Text>
-        </View>
-
-        {/* Receipt Card */}
-        <View style={{
-          backgroundColor: colors.card,
-          borderRadius: 15,
-          padding: 25,
-          marginBottom: 20,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 3.84,
-          elevation: 5,
-        }}>
-          {/* Receipt Header */}
-          <View style={{ alignItems: 'center', marginBottom: 20, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <LinearGradient
+            colors={colors.isDark ? ['#065F46', '#047857', '#10B981'] : ['#10B981', '#34D399', '#6EE7B7']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              borderRadius: 16,
+              padding: 20,
+              marginBottom: 15,
+              alignItems: 'center',
+              shadowColor: '#10B981',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.3,
+              shadowRadius: 8,
+              elevation: 8,
+            }}
+          >
+            <Animated.View style={{
+              transform: [{ rotate: spin }],
+              marginBottom: 8,
+            }}>
+              <View style={{
+                backgroundColor: 'white',
+                borderRadius: 40,
+                padding: 10,
+              }}>
+                <Ionicons name="checkmark-circle" size={50} color="#10B981" />
+              </View>
+            </Animated.View>
+            
             <Text style={{
-              fontSize: 22,
+              fontSize: 24,
               fontWeight: 'bold',
-              color: colors.text,
-              marginBottom: 5,
-            }}>BOOKING RECEIPT</Text>
+              color: 'white',
+              marginBottom: 4,
+            }}>Payment Successful!</Text>
+            
             <Text style={{
               fontSize: 14,
-              color: colors.textSecondary,
-            }}>{receiptDetails.bookingDate}</Text>
-          </View>
+              color: 'white',
+              fontWeight: '600',
+            }}>✓ Booking Confirmed</Text>
+          </LinearGradient>
+        </Animated.View>
 
-          {/* Transaction IDs */}
-          <View style={{ marginBottom: 20 }}>
-            <View style={styles.receiptRow}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary }}>Booking ID:</Text>
-              <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.text }}>
-                {receiptDetails.bookingId}
-              </Text>
-            </View>
-            <View style={styles.receiptRow}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary }}>Transaction ID:</Text>
-              <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.text }}>
-                {receiptDetails.transactionId}
-              </Text>
-            </View>
-          </View>
-
-          {/* Customer Details */}
-          <View style={{ marginBottom: 20, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text style={{
-              fontSize: 16,
-              fontWeight: 'bold',
-              color: colors.text,
-              marginBottom: 10,
-            }}>Customer Details</Text>
-            <Text style={{ fontSize: 14, color: colors.text, marginBottom: 4 }}>
-              {receiptDetails.userName}
-            </Text>
-            <Text style={{ fontSize: 14, color: colors.textSecondary, marginBottom: 4 }}>
-              {receiptDetails.userEmail}
-            </Text>
-            <Text style={{ fontSize: 14, color: colors.textSecondary }}>
-              {receiptDetails.userPhone}
-            </Text>
-          </View>
-
-          {/* Event Details */}
-          <View style={{ marginBottom: 20, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text style={{
-              fontSize: 16,
-              fontWeight: 'bold',
-              color: colors.text,
-              marginBottom: 10,
-            }}>Event Details</Text>
-            <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text, marginBottom: 8 }}>
-              {receiptDetails.eventName}
-            </Text>
-            <View style={styles.receiptRow}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary }}>Date:</Text>
-              <Text style={{ fontSize: 14, color: colors.text }}>{receiptDetails.eventDate}</Text>
-            </View>
-            <View style={styles.receiptRow}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary }}>Time:</Text>
-              <Text style={{ fontSize: 14, color: colors.text }}>{receiptDetails.eventTime}</Text>
-            </View>
-            <View style={styles.receiptRow}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary }}>Venue:</Text>
-              <Text style={{ fontSize: 14, color: colors.text, flex: 1, textAlign: 'right' }}>
-                {receiptDetails.eventLocation}
-              </Text>
-            </View>
-          </View>
-
-          {/* Payment Details */}
-          <View style={{ marginBottom: 20 }}>
-            <Text style={{
-              fontSize: 16,
-              fontWeight: 'bold',
-              color: colors.text,
-              marginBottom: 10,
-            }}>Payment Details</Text>
-            <View style={styles.receiptRow}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary }}>Number of Seats:</Text>
-              <Text style={{ fontSize: 14, color: colors.text }}>{receiptDetails.seats}</Text>
-            </View>
-            <View style={styles.receiptRow}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary }}>Price per Seat:</Text>
-              <Text style={{ fontSize: 14, color: colors.text }}>₹{receiptDetails.pricePerSeat}</Text>
-            </View>
-            <View style={styles.receiptRow}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary }}>Payment Method:</Text>
-              <Text style={{ fontSize: 14, color: colors.text }}>{receiptDetails.paymentMethod}</Text>
-            </View>
-          </View>
-
-          {/* Total Amount */}
+        {/* Modern Receipt Card */}
+        <Animated.View style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+        }}>
           <View style={{
-            backgroundColor: colors.isDark ? '#1E3A8A' : '#DBEAFE',
-            borderRadius: 12,
-            padding: 15,
-            marginBottom: 10,
+            backgroundColor: colors.card,
+            borderRadius: 20,
+            overflow: 'hidden',
+            marginBottom: 20,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.15,
+            shadowRadius: 12,
+            elevation: 8,
+            borderWidth: 1,
+            borderColor: colors.isDark ? '#374151' : '#E5E7EB',
           }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            {/* Compact Header */}
+            <View style={{
+              padding: 15,
+              alignItems: 'center',
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+              borderStyle: 'dashed',
+            }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                <Ionicons name="receipt" size={20} color={colors.primary} />
+                <Text style={{
+                  fontSize: 18,
+                  fontWeight: 'bold',
+                  color: colors.text,
+                  marginLeft: 6,
+                }}>BOOKING RECEIPT</Text>
+              </View>
               <Text style={{
-                fontSize: 18,
-                fontWeight: 'bold',
-                color: colors.text,
-              }}>Total Amount Paid</Text>
+                fontSize: 11,
+                color: colors.textSecondary,
+              }}>{receiptDetails.bookingDate}</Text>
+            </View>
+
+            <View style={{ padding: 15 }}>
+            {/* Compact Transaction IDs */}
+            <View style={{ marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                <View style={{ flex: 1, marginRight: 6 }}>
+                  <View style={{
+                    backgroundColor: colors.isDark ? '#1F2937' : '#F9FAFB',
+                    padding: 10,
+                    borderRadius: 8,
+                    borderLeftWidth: 3,
+                    borderLeftColor: '#10B981',
+                  }}>
+                    <Text style={{ fontSize: 10, color: colors.textSecondary, marginBottom: 2 }}>Booking ID</Text>
+                    <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.text }} numberOfLines={1}>
+                      #{receiptDetails.bookingId}
+                    </Text>
+                  </View>
+                </View>
+                <View style={{ flex: 1, marginLeft: 6 }}>
+                  <View style={{
+                    backgroundColor: colors.isDark ? '#1F2937' : '#F9FAFB',
+                    padding: 10,
+                    borderRadius: 8,
+                    borderLeftWidth: 3,
+                    borderLeftColor: '#3B82F6',
+                  }}>
+                    <Text style={{ fontSize: 10, color: colors.textSecondary, marginBottom: 2 }}>Transaction ID</Text>
+                    <Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.text }} numberOfLines={1}>
+                      {receiptDetails.transactionId.substring(0, 12)}...
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Compact Customer & Event Info */}
+            <View style={{ marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border, borderStyle: 'dashed' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                <Ionicons name="person" size={14} color={colors.textSecondary} />
+                <Text style={{ fontSize: 13, color: colors.text, marginLeft: 6, fontWeight: '600' }}>
+                  {receiptDetails.userName}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="mail" size={14} color={colors.textSecondary} />
+                <Text style={{ fontSize: 11, color: colors.textSecondary, marginLeft: 6 }} numberOfLines={1}>
+                  {receiptDetails.userEmail}
+                </Text>
+              </View>
+            </View>
+
+            {/* Event Details Compact */}
+            <View style={{ marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border, borderStyle: 'dashed' }}>
+              <View style={{
+                backgroundColor: colors.isDark ? '#1E3A8A' : '#DBEAFE',
+                padding: 12,
+                borderRadius: 10,
+                borderLeftWidth: 4,
+                borderLeftColor: '#3B82F6',
+              }}>
+                <Text style={{ fontSize: 14, fontWeight: 'bold', color: colors.text, marginBottom: 8 }} numberOfLines={1}>
+                  🎉 {receiptDetails.eventName}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                  <Ionicons name="calendar-outline" size={12} color={colors.textSecondary} />
+                  <Text style={{ fontSize: 11, color: colors.text, marginLeft: 6 }}>
+                    {receiptDetails.eventDate}
+                  </Text>
+                  <Ionicons name="time-outline" size={12} color={colors.textSecondary} style={{ marginLeft: 12 }} />
+                  <Text style={{ fontSize: 11, color: colors.text, marginLeft: 6 }}>
+                    {receiptDetails.eventTime}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons name="location-outline" size={12} color={colors.textSecondary} />
+                  <Text style={{ fontSize: 11, color: colors.text, marginLeft: 6, flex: 1 }} numberOfLines={1}>
+                    {receiptDetails.eventLocation}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Payment Summary Compact */}
+            <View style={{ marginBottom: 12 }}>
+              <View style={{
+                backgroundColor: colors.isDark ? '#1F2937' : '#F9FAFB',
+                padding: 10,
+                borderRadius: 8,
+              }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>Seats ({receiptDetails.seats})</Text>
+                  <Text style={{ fontSize: 11, color: colors.text, fontWeight: '600' }}>{receiptDetails.seats} × ₹{receiptDetails.pricePerSeat}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>Payment via</Text>
+                  <Text style={{ fontSize: 11, color: colors.text, fontWeight: '600', textTransform: 'uppercase' }}>{receiptDetails.paymentMethod}</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Total Amount Compact */}
+            <LinearGradient
+              colors={colors.isDark ? ['#065F46', '#047857'] : ['#10B981', '#34D399']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{
+                borderRadius: 12,
+                padding: 15,
+                marginBottom: 10,
+                shadowColor: '#10B981',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.3,
+                shadowRadius: 6,
+                elevation: 4,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{
+                  fontSize: 12,
+                  color: 'rgba(255, 255, 255, 0.9)',
+                }}>Total Amount Paid</Text>
+                <Text style={{
+                  fontSize: 24,
+                  fontWeight: 'bold',
+                  color: 'white',
+                }}>₹{receiptDetails.totalAmount}</Text>
+              </View>
+            </LinearGradient>
+
+            {/* Important Note Compact */}
+            <View style={{
+              backgroundColor: colors.isDark ? '#FEF3C7' : '#FFFBEB',
+              padding: 10,
+              borderRadius: 8,
+              borderLeftWidth: 3,
+              borderLeftColor: '#F59E0B',
+            }}>
               <Text style={{
-                fontSize: 24,
-                fontWeight: 'bold',
-                color: colors.isDark ? '#60A5FA' : '#1E3A8A',
-              }}>₹{receiptDetails.totalAmount}</Text>
+                fontSize: 10,
+                color: colors.isDark ? '#92400E' : '#78350F',
+                lineHeight: 14,
+              }}>
+                📱 Show this at venue entrance{"\n"}
+                💾 Download for offline access
+              </Text>
             </View>
           </View>
+        </View>
+        </Animated.View>
 
-          {/* Footer Note */}
+        {/* Compact Action Buttons */}
+        <Animated.View style={{
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+        }}>
+          <View style={{ flexDirection: 'row', marginBottom: 10 }}>
+            <TouchableOpacity
+              style={{
+                flex: 1,
+                backgroundColor: colors.primary,
+                borderRadius: 12,
+                padding: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 8,
+                shadowColor: colors.primary,
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.3,
+                shadowRadius: 4,
+                elevation: 4,
+              }}
+              onPress={handleDownload}
+            >
+              <Ionicons name="download" size={20} color="white" />
+              <Text style={{
+                color: 'white',
+                fontSize: 14,
+                fontWeight: 'bold',
+                marginLeft: 6,
+              }}>Download</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{
+                flex: 1,
+                backgroundColor: colors.card,
+                borderRadius: 12,
+                padding: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginLeft: 8,
+                borderWidth: 2,
+                borderColor: colors.primary,
+              }}
+              onPress={() => navigation.navigate('UserTabs', { screen: 'Bookings' })}
+            >
+              <Ionicons name="list" size={20} color={colors.primary} />
+              <Text style={{
+                color: colors.primary,
+                fontSize: 14,
+                fontWeight: 'bold',
+                marginLeft: 6,
+              }}>Bookings</Text>
+            </TouchableOpacity>
+          </View>
+          
           <Text style={{
             fontSize: 12,
             color: colors.textSecondary,
             textAlign: 'center',
-            marginTop: 15,
             fontStyle: 'italic',
-          }}>
-            Please show this receipt at the venue entrance
-          </Text>
-        </View>
-
-        {/* Action Buttons */}
-        <TouchableOpacity
-          style={{
-            backgroundColor: colors.primary,
-            borderRadius: 12,
-            padding: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 15,
-          }}
-          onPress={handleDownload}
-        >
-          <Ionicons name="download" size={24} color="white" />
-          <Text style={{
-            color: 'white',
-            fontSize: 18,
-            fontWeight: 'bold',
-            marginLeft: 10,
-          }}>Download Receipt</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={{
-            backgroundColor: colors.card,
-            borderRadius: 12,
-            padding: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 30,
-            borderWidth: 2,
-            borderColor: colors.primary,
-          }}
-          onPress={() => navigation.navigate('UserTabs', { screen: 'Bookings' })}
-        >
-          <Ionicons name="list" size={24} color={colors.primary} />
-          <Text style={{
-            color: colors.primary,
-            fontSize: 18,
-            fontWeight: 'bold',
-            marginLeft: 10,
-          }}>View My Bookings</Text>
-        </TouchableOpacity>
-      </ScrollView>
+          }}>Thank you! Have a great time! 🎉</Text>
+        </Animated.View>
+      </View>
     </SafeAreaView>
   );
 };
@@ -464,6 +614,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: 20,
+    justifyContent: 'center',
   },
   receiptRow: {
     flexDirection: 'row',
